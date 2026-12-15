@@ -1640,7 +1640,7 @@ function renderOverblik() {
   const tx = G.labelW + Math.min(MCOUNT, Math.max(0, rawToday)) * colW;
   html += `<div style="position:absolute;left:${tx}px;top:${G.headH-8}px;height:${H - G.headH - 24}px;width:2px;background:var(--text-muted);opacity:.6;"></div>
            <div style="position:absolute;left:${tx-13}px;top:${H-24}px;font-size:10px;color:var(--text-muted);">i dag</div>`;
-  const msYo = {}, trackYo = {}; /* lodrette ankre til afhængighedspile */
+  const msYo = {}, msXo = {}, trackYo = {}; /* ankre til afhængighedspile */
   items.forEach(it => {
     if (it.type === 'head') {
       html += `<div style="position:absolute;left:0;top:${it.y + 12}px;font-size:11.5px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary);">${esc(it.label)}</div>`;
@@ -1694,9 +1694,15 @@ function renderOverblik() {
       if (t.ongoing && lastEnd != null && xEnd > lastEnd + 2) {
         html += `<div ${barAttr} style="position:absolute;left:${lastEnd+2}px;top:20px;width:${xEnd-lastEnd-2}px;height:6px;border-radius:3px;background:${col};opacity:.30;cursor:pointer;"></div>`;
       }
+      /* flere deadlines i samme måned spredes vandret, så ingen ◆ skjuler en anden */
+      const sameM = {};
+      t.milestones.forEach(ms => { (sameM[ms.m] = sameM[ms.m] || []).push(ms.id); });
       t.milestones.forEach(ms => {
-        const mx = G.labelW + (ms.m + 0.5) * colW;
+        const grp = sameM[ms.m], gi = grp.indexOf(ms.id);
+        const step = Math.min(11, (colW - 4) / Math.max(1, grp.length - 1));
+        const mx = G.labelW + (ms.m + 0.5) * colW + (grp.length > 1 ? (gi - (grp.length - 1) / 2) * step : 0);
         msYo[ms.id] = y + 23;
+        msXo[ms.id] = mx;
         html += `<div data-ovms="${esc(ms.id)}" tabindex="0" style="position:absolute;left:${mx-4.5}px;top:${18.5}px;width:9px;height:9px;background:${col};transform:rotate(45deg);border:1.5px solid var(--surface-1);border-radius:1.5px;cursor:pointer;${ms.status === 'faerdig' ? 'opacity:.55;' : ''}"></div>`;
       });
     }
@@ -1719,8 +1725,8 @@ function renderOverblik() {
       if (y1 == null || y2 == null) return;
       const st = depStatus(dep);
       const color = st === 'conflict' ? cssVar('--status-critical') : st === 'tight' ? cssVar('--status-warning') : cssVar('--text-muted');
-      const x1 = G.labelW + (a + 0.5) * colW;
-      const x2 = G.labelW + (b + (T.ms ? (isFF ? 0.5 : 0.15) : 0.08)) * colW;
+      const x1 = msXo[F.ms.id] != null ? msXo[F.ms.id] : G.labelW + (a + 0.5) * colW;
+      const x2 = (isFF && T.ms && msXo[T.ms.id] != null) ? msXo[T.ms.id] : G.labelW + (b + (T.ms ? (isFF ? 0.5 : 0.15) : 0.08)) * colW;
       const midY = (y1 + y2) / 2;
       paths += `<path d="M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2 + (y2 > y1 ? -7 : 7)}" fill="none" stroke="${color}" stroke-width="1.4" opacity="0.8"${isFF ? ' stroke-dasharray="5 4"' : ''} marker-end="url(#ovArr${st === 'conflict' ? 'C' : st === 'tight' ? 'W' : 'N'})"/>`;
     });
